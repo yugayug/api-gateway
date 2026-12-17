@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Gateway Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #05070c;
+    background-image:
+      radial-gradient(circle at 15% 10%, rgba(88,166,255,0.08), transparent 40%),
+      radial-gradient(circle at 85% 90%, rgba(63,185,80,0.06), transparent 40%),
+      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: auto, auto, 40px 40px, 40px 40px;
+    color: #e6edf3;
+    font-family: 'Inter', sans-serif;
+    padding: 40px;
+    min-height: 100vh;
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 32px;
+  }
+  h1 {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    background: linear-gradient(90deg, #ffffff, #8b949e);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .subtitle {
+    color: #6b7785;
+    font-size: 13px;
+    margin-top: 6px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .status-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #3fb950;
+    box-shadow: 0 0 12px 2px rgba(63,185,80,0.7);
+    animation: pulse 2s infinite;
+  }
+  .status-dot.disconnected {
+    background: #f85149;
+    box-shadow: 0 0 12px 2px rgba(248,81,73,0.7);
+    animation: none;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.85); }
+  }
+  .live-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    color: #3fb950;
+    border: 1px solid rgba(63,185,80,0.3);
+    background: rgba(63,185,80,0.06);
+    padding: 6px 14px;
+    border-radius: 20px;
+  }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .stat-card {
+    background: linear-gradient(145deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px;
+    padding: 20px 22px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s, border-color 0.2s;
+  }
+  .stat-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(255,255,255,0.16);
+  }
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .stat-card.total::before { background: linear-gradient(90deg, #58a6ff, transparent); }
+  .stat-card.allowed::before { background: linear-gradient(90deg, #3fb950, transparent); }
+  .stat-card.blocked::before { background: linear-gradient(90deg, #f85149, transparent); }
+  .stat-card.breaker::before { background: linear-gradient(90deg, #d29922, transparent); }
+  .stat-card .label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: #6b7785;
+    margin-bottom: 10px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .stat-card .value {
+    font-size: 32px;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+    transition: all 0.3s;
+  }
+  .stat-card.total .value { color: #58a6ff; text-shadow: 0 0 20px rgba(88,166,255,0.4); }
+  .stat-card.allowed .value { color: #3fb950; text-shadow: 0 0 20px rgba(63,185,80,0.4); }
+  .stat-card.blocked .value { color: #f85149; text-shadow: 0 0 20px rgba(248,81,73,0.4); }
+  .value-pop { animation: pop 0.3s ease-out; }
+  @keyframes pop {
+    0% { transform: scale(1.3); }
+    100% { transform: scale(1); }
+  }
+  .breaker-badge {
+    display: inline-block;
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .breaker-badge.closed { background: rgba(63,185,80,0.12); color: #3fb950; border: 1px solid rgba(63,185,80,0.35); }
+  .breaker-badge.open { background: rgba(248,81,73,0.15); color: #f85149; border: 1px solid rgba(248,81,73,0.4); animation: blink 0.8s infinite; box-shadow: 0 0 20px rgba(248,81,73,0.3); }
+  .breaker-badge.half_open { background: rgba(210,153,34,0.12); color: #d29922; border: 1px solid rgba(210,153,34,0.35); }
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+  }
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    gap: 16px;
+  }
+  .panel {
+    background: linear-gradient(145deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px;
+    padding: 22px 24px;
+    margin-bottom: 16px;
+  }
+  .panel-title {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: #6b7785;
+    margin-bottom: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .chart-wrap { position: relative; height: 120px; }
+  .feed {
+    max-height: 320px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .feed::-webkit-scrollbar { width: 6px; }
+  .feed::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+  .event-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    margin-bottom: 5px;
+    animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    border-left: 3px solid transparent;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-12px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  .event-row.allowed { background: rgba(63,185,80,0.07); border-left-color: #3fb950; }
+  .event-row.blocked { background: rgba(248,81,73,0.07); border-left-color: #f85149; }
+  .event-row.breaker_open { background: rgba(210,153,34,0.09); border-left-color: #d29922; }
+  .event-tag {
+    font-weight: 700;
+    min-width: 78px;
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .event-row.allowed .event-tag { color: #3fb950; }
+  .event-row.blocked .event-tag { color: #f85149; }
+  .event-row.breaker_open .event-tag { color: #d29922; }
+  .event-client { color: #8b949e; }
+  .event-path { color: #c9d1d9; flex: 1; }
+  .event-time { color: #4d5866; font-size: 11px; }
+  .empty-feed {
+    color: #4d5866;
+    text-align: center;
+    padding: 50px 0;
+    font-size: 13px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .btn {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: #e6edf3;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.24); transform: translateY(-1px); }
+  .btn.attack {
+    background: rgba(248,81,73,0.1);
+    border-color: rgba(248,81,73,0.3);
+    color: #ff7b72;
+  }
+  .btn.attack:hover { background: rgba(248,81,73,0.18); box-shadow: 0 0 16px rgba(248,81,73,0.25); }
+  .session-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12.5px;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .session-row:last-child { border-bottom: none; }
+  .session-row .k { color: #6b7785; }
+  .session-row .v { color: #c9d1d9; font-weight: 500; }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #8b949e;
+    padding: 6px 0;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .legend-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+  }
+  .config-input {
+    width: 90px;
+    background: #0a0e14;
+    border: 1px solid rgba(255,255,255,0.12);
+    color: #e6edf3;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+  }
+  .config-select {
+    background: #0a0e14;
+    border: 1px solid rgba(255,255,255,0.12);
+    color: #e6edf3;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1><span class="status-dot" id="statusDot"></span>API Gateway Dashboard</h1>
+    <p class="subtitle" id="subtitle">connecting to ws://localhost:8080/ws...</p>
+  </div>
+  <div class="live-badge">● live monitoring</div>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card total">
+    <div class="label">Total requests</div>
+    <div class="value" id="totalCount">0</div>
+  </div>
+  <div class="stat-card allowed">
+    <div class="label">Allowed</div>
+    <div class="value" id="allowedCount">0</div>
+  </div>
+  <div class="stat-card blocked">
+    <div class="label">Blocked</div>
+    <div class="value" id="blockedCount">0</div>
+  </div>
+  <div class="stat-card breaker">
+    <div class="label">Circuit breaker</div>
+    <div class="value" style="font-size:16px; margin-top:4px;"><span class="breaker-badge closed" id="breakerBadge">closed</span></div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-title">
+    <span>Rate limiter config</span>
+  </div>
+  <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+    <select id="strategySelect" class="config-select">
+      <option value="token_bucket">Token bucket</option>
+      <option value="sliding_window">Sliding window</option>
+    </select>
+
+    <div id="tbFields" style="display:flex; gap:10px;">
+      <input id="tbCapacity" type="number" placeholder="capacity" value="5" class="config-input">
+      <input id="tbRefillRate" type="number" placeholder="refillRate" value="1" class="config-input">
+    </div>
+
+    <div id="swFields" style="display:none; gap:10px;">
+      <input id="swLimit" type="number" placeholder="limit" value="5" class="config-input">
+      <input id="swWindow" type="number" placeholder="windowSeconds" value="2" class="config-input" style="width:110px;">
+    </div>
+
+    <button class="btn" id="applyConfigBtn">Apply</button>
+    <span id="configStatus" style="font-size:11px; color:#3fb950; font-family:'JetBrains Mono',monospace;"></span>
+  </div>
+</div>
+
+<div class="main-grid">
+  <div>
+    <div class="panel">
+      <div class="panel-title">
+        <span>Request rate (last 30s)</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="rateChart"></canvas>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">
+        <span>Live event feed</span>
+        <button class="btn attack" id="attackBtn">Simulate burst</button>
+      </div>
+      <div class="feed" id="feed">
+        <div class="empty-feed">waiting for events...</div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel">
+      <div class="panel-title">Session info</div>
+      <div class="session-row"><span class="k">Client ID</span><span class="v" id="clientIdLabel">anonymous</span></div>
+      <div class="session-row"><span class="k">Connected since</span><span class="v" id="connectedSince">-</span></div>
+      <div class="session-row"><span class="k">Last event</span><span class="v" id="lastEventTime">-</span></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Legend</div>
+      <div class="legend-item"><span class="legend-dot" style="background:#3fb950; box-shadow:0 0 6px #3fb950;"></span>allowed — passed rate limit</div>
+      <div class="legend-item"><span class="legend-dot" style="background:#f85149; box-shadow:0 0 6px #f85149;"></span>blocked — 429 rate limit</div>
+      <div class="legend-item"><span class="legend-dot" style="background:#d29922; box-shadow:0 0 6px #d29922;"></span>breaker open — 503 backend down</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const WS_URL = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
+  const GATEWAY_URL = location.origin + "/orders";
+  const ADMIN_URL = location.origin + "/admin/strategy";
+
+  let totalCount = 0, allowedCount = 0, blockedCount = 0;
+  const feed = document.getElementById("feed");
+  const statusDot = document.getElementById("statusDot");
+  const subtitle = document.getElementById("subtitle");
+  const connectedSince = document.getElementById("connectedSince");
+  const lastEventTime = document.getElementById("lastEventTime");
+  const breakerBadge = document.getElementById("breakerBadge");
+
+  const buckets = new Array(30).fill(0);
+  function tickBucket() {
+    buckets.push(0);
+    buckets.shift();
+    drawChart();
+  }
+  setInterval(tickBucket, 1000);
+
+  const canvas = document.getElementById("rateChart");
+  const ctx = canvas.getContext("2d");
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    canvas.width = rect.width * devicePixelRatio;
+    canvas.height = 120 * devicePixelRatio;
+    canvas.style.width = rect.width + "px";
+    canvas.style.height = "120px";
+    ctx.scale(devicePixelRatio, devicePixelRatio);
+  }
+  resizeCanvas();
+  window.addEventListener("resize", () => { ctx.setTransform(1,0,0,1,0,0); resizeCanvas(); drawChart(); });
+
+  function drawChart() {
+    const w = canvas.width / devicePixelRatio;
+    const h = canvas.height / devicePixelRatio;
+    ctx.clearRect(0, 0, w, h);
+    const max = Math.max(...buckets, 1);
+    const step = w / (buckets.length - 1);
+
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, "rgba(88,166,255,0.35)");
+    grad.addColorStop(1, "rgba(88,166,255,0)");
+
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    buckets.forEach((v, i) => {
+      const x = i * step;
+      const y = h - (v / max) * (h - 10) - 2;
+      ctx.lineTo(x, y);
+    });
+    ctx.lineTo(w, h);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.beginPath();
+    buckets.forEach((v, i) => {
+      const x = i * step;
+      const y = h - (v / max) * (h - 10) - 2;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = "#58a6ff";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+  drawChart();
+
+  function connect() {
+    const ws = new WebSocket(WS_URL);
+
+    ws.onopen = () => {
+      statusDot.classList.remove("disconnected");
+      subtitle.textContent = "connected to " + WS_URL;
+      connectedSince.textContent = new Date().toLocaleTimeString();
+    };
+
+    ws.onclose = () => {
+      statusDot.classList.add("disconnected");
+      subtitle.textContent = "disconnected — retrying...";
+      setTimeout(connect, 2000);
+    };
+
+    ws.onerror = () => ws.close();
+
+    ws.onmessage = (event) => {
+      let data;
+      try { data = JSON.parse(event.data); } catch (e) { return; }
+      handleEvent(data);
+    };
+  }
+
+  function bump(el) {
+    el.classList.remove("value-pop");
+    void el.offsetWidth;
+    el.classList.add("value-pop");
+  }
+
+  function handleEvent(data) {
+    totalCount++;
+    buckets[buckets.length - 1]++;
+    if (data.type === "allowed") allowedCount++;
+    if (data.type === "blocked") blockedCount++;
+    if (data.type === "breaker_open") {
+      breakerBadge.textContent = "open";
+      breakerBadge.className = "breaker-badge open";
+      setTimeout(() => {
+        breakerBadge.textContent = "closed";
+        breakerBadge.className = "breaker-badge closed";
+      }, 5000);
+    }
+
+    const totalEl = document.getElementById("totalCount");
+    const allowedEl = document.getElementById("allowedCount");
+    const blockedEl = document.getElementById("blockedCount");
+    totalEl.textContent = totalCount; bump(totalEl);
+    allowedEl.textContent = allowedCount; bump(allowedEl);
+    blockedEl.textContent = blockedCount; bump(blockedEl);
+    document.getElementById("clientIdLabel").textContent = data.client || "anonymous";
+    lastEventTime.textContent = new Date().toLocaleTimeString();
+
+    const empty = feed.querySelector(".empty-feed");
+    if (empty) empty.remove();
+
+    const row = document.createElement("div");
+    row.className = "event-row " + data.type;
+    row.innerHTML =
+      '<span class="event-tag">' + data.type.replace("_", " ") + '</span>' +
+      '<span class="event-client">' + (data.client || "-") + '</span>' +
+      '<span class="event-path">' + (data.path || "-") + '</span>' +
+      '<span class="event-time">' + new Date().toLocaleTimeString() + '</span>';
+    feed.appendChild(row);
+
+    while (feed.children.length > 50) {
+      feed.removeChild(feed.firstChild);
+    }
+  }
+
+  document.getElementById("attackBtn").addEventListener("click", () => {
+    for (let i = 0; i < 10; i++) {
+      fetch(GATEWAY_URL).catch(() => {});
+    }
+  });
+
+  const strategySelect = document.getElementById("strategySelect");
+  const tbFields = document.getElementById("tbFields");
+  const swFields = document.getElementById("swFields");
+  const configStatus = document.getElementById("configStatus");
+
+  strategySelect.addEventListener("change", () => {
+    const isTB = strategySelect.value === "token_bucket";
+    tbFields.style.display = isTB ? "flex" : "none";
+    swFields.style.display = isTB ? "none" : "flex";
+  });
+
+  document.getElementById("applyConfigBtn").addEventListener("click", () => {
+    const strategy = strategySelect.value;
+    let query = "strategy=" + strategy;
+
+    if (strategy === "token_bucket") {
+      query += "&capacity=" + document.getElementById("tbCapacity").value;
+      query += "&refillRate=" + document.getElementById("tbRefillRate").value;
+    } else {
+      query += "&limit=" + document.getElementById("swLimit").value;
+      query += "&windowSeconds=" + document.getElementById("swWindow").value;
+    }
+
+    fetch(ADMIN_URL + "?" + query, { method: "POST" })
+      .then(res => res.json())
+      .then(data => {
+        configStatus.textContent = "applied: " + data.strategy;
+        configStatus.style.color = "#3fb950";
+        setTimeout(() => configStatus.textContent = "", 3000);
+      })
+      .catch(() => {
+        configStatus.textContent = "failed to apply";
+        configStatus.style.color = "#f85149";
+      });
+  });
+
+  connect();
+</script>
+
+</body>
+</html>
